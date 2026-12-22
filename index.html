@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyMoney 個人記帳</title><style>:root{--bg:#f0f4f2;--sheet:#fff;--ink:#183a37;--muted:#5d7470;--rule:#dbe5e1;--brand:#14584f;--mint:#bfe8d4;--gold:#f2c14e;--red:#b83a4b;--green:#17795a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--brand);color:#fff;padding:24px max(16px,calc((100% - 1000px)/2)) 88px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+h1{margin:0;font:700 1.7rem "Noto Serif TC",PMingLiU,serif;letter-spacing:.04em}
+h1::before{content:"$";display:inline-grid;place-items:center;width:38px;height:38px;margin-right:12px;border-radius:50%;background:var(--gold);color:var(--ink);vertical-align:-4px}
+main{max-width:1032px;margin:-64px auto 32px;padding:0 16px}
+h2{font:700 1.15rem "Noto Serif TC",PMingLiU,serif;margin:0 0 14px}
+* + h2{margin-top:28px}
+.totals{display:grid;grid-template-columns:1.4fr 1fr 1fr;margin:0 0 20px;background:var(--sheet);border-radius:18px;overflow:hidden;box-shadow:0 14px 30px -18px #0b332d80}
+.totals div{padding:20px 24px;border-left:1px solid var(--rule)}
+.totals div:first-child{order:0;border:0}
+.totals div:last-child{order:-1;background:var(--mint)}
+dt{color:var(--muted);font-size:.9rem}
+dd{margin:0;font-size:2rem;font-weight:700;color:var(--green);overflow-wrap:anywhere}
+.totals div:last-child dd{font-size:2.6rem;color:var(--ink)}
+dd.out,.out{color:var(--red)}
+.num{color:var(--green)}
+.num.out{color:var(--red)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:20px}
+section{background:var(--sheet);border-radius:14px;padding:24px;margin-bottom:20px;min-width:0}
+ul{padding-left:20px}
+li::marker{color:var(--brand)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.grid label{font-size:.9rem;color:var(--muted)}
+.wide{grid-column:1/-1}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,button{font:inherit;color:var(--ink);padding:9px 12px;border:1px solid var(--rule);border-radius:8px;background:#f8faf9;max-width:100%}
+.grid input,.grid select{display:block;width:100%;margin-top:2px}
+button{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700;cursor:pointer}
+button:hover{filter:brightness(1.15)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+a{color:var(--brand)}
+button.link{background:none;border:0;padding:4px 8px;color:var(--red);font-weight:400;text-decoration:underline}
+td form{display:inline}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;margin-top:16px}
+th{background:var(--bg);color:var(--muted);font-weight:500;font-size:.9rem}
+th,td{padding:11px 12px;border-bottom:1px solid var(--rule);text-align:left}
+tr:hover td{background:#f6faf8}
+th.num,td.num{text-align:right}
+th.num{color:var(--muted)}
+.tag{padding:2px 12px;border-radius:99px;background:var(--mint);font-size:.85rem}
+.chart{height:260px}
+.flash{background:#fff3cf;border-radius:10px;padding:10px 16px}
+summary{cursor:pointer;margin-top:12px}
+@media(max-width:640px){.totals{grid-template-columns:1fr 1fr}.totals div:last-child{grid-column:1/-1}.totals div:first-child{border-top:0}section{padding:18px}dd{font-size:1.6rem}}
+</style></head>
+<body>
+<header><h1>MyMoney 記帳簿</h1><label>月份 <input type="month" id="month"></label></header>
+<main>
+<dl class="totals"><div><dt>本月收入</dt><dd id="income"></dd></div><div><dt>本月支出</dt><dd id="expense" class="out"></dd></div><div><dt>累計剩餘</dt><dd id="balance"></dd></div></dl>
+<div class="cols">
+<section><h2 id="title">新增紀錄</h2>
+<form id="form" class="grid">
+<label>類型<select name="type"><option>支出</option><option>收入</option></select></label>
+<label>類別<select name="category"></select></label>
+<label>日期<input type="date" name="date" required></label>
+<label>金額<input type="number" name="amount" min="1" max="1000000000" step="1" required></label>
+<label class="wide">備註<input name="note" maxlength="100"></label>
+<button>儲存紀錄</button><button type="reset">清除</button></form>
+<h2>本月預算</h2><div class="row"><input type="number" id="budget" min="0" aria-label="預算金額"><button id="saveBudget">儲存預算</button></div></section>
+<section><h2>支出比例</h2><div class="chart"><canvas id="pie"></canvas></div><ul id="cats"></ul><h2>理財建議</h2><ul id="tips"></ul></section>
+</div>
+<section><h2>收支明細</h2>
+<div class="row"><input type="date" id="qd" aria-label="日期"><select id="qc" aria-label="類別"><option value="">全部類別</option></select><input id="qk" placeholder="備註關鍵字"><button id="clear">清除條件</button></div>
+<div class="scroll"><table><thead><tr><th>編號</th><th>日期</th><th>類別</th><th>備註</th><th class="num">金額</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<section><h2>搜尋效率比較</h2><p>線性搜尋 O(n) 與二分搜尋 O(log n)，各搜尋 100 次取平均。</p><button id="run">執行測試</button>
+<div class="scroll"><table id="bench"></table></div>
+<details><summary>查看雜湊桶與碰撞（編號 mod 11）</summary><ul id="buckets"></ul></details></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const CATS = ["飲食","交通","購物","娛樂","學習","其他"];
+const COLORS = {飲食:"#d9822b",交通:"#2f6db5",購物:"#b83b6e",娛樂:"#7654a8",學習:"#23805c",其他:"#77808a"};
+const $ = id => document.getElementById(id), form = $("form"), f = form.elements;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = n => n.toLocaleString("zh-TW");
+let db = {records: [], budgets: {}, next: 1}, editId = null, chart;
+try { db = JSON.parse(localStorage.getItem("mymoney")) || db; } catch (e) {}
+function save() {
+  try { localStorage.setItem("mymoney", JSON.stringify(db)); }
+  catch (e) { alert("瀏覽器無法儲存資料，請關閉私密瀏覽後再試。"); }
+}
+const today = new Date().toLocaleDateString("sv");
+function linearSearch(a, t) { let c = 0; for (let i = 0; i < a.length; i++) { c++; if (a[i] === t) return [i, c]; } return [-1, c]; }
+function binarySearch(a, t) { let l = 0, h = a.length, c = 0; while (l < h) { const m = (l + h) >> 1; c++; if (a[m] < t) l = m + 1; else h = m; } return [l, c]; }
+function hashFile() { const b = Array.from({length: 11}, () => []); db.records.forEach(r => b[r.id % 11].push(r)); return b; }
+const hashGet = id => hashFile()[id % 11].find(r => r.id === id);
+function dateSearch(date) {   // 索引檔案 + 二分搜尋
+  const index = db.records.map(r => r.date + "|" + String(r.id).padStart(10, "0")).sort();
+  const ids = new Set();
+  for (let i = binarySearch(index, date)[0]; i < index.length && index[i].startsWith(date); i++) ids.add(+index[i].split("|")[1]);
+  return ids;
+}
+function invertedIndex() { const x = {}; db.records.forEach(r => (x[r.category] ||= []).push(r.id)); return x; }
+function advise(income, expense, by, budget) {   // 軟體代理人
+  if (!expense) return ["本月還沒有支出紀錄，記下第一筆後就能分析。"];
+  const [top, a] = Object.entries(by).sort((x, y) => y[1] - x[1])[0];
+  const rules = [
+    [budget && expense > budget, `已超出預算 ${expense - budget} 元，請暫緩非必要消費。`],
+    [budget && expense >= budget * .8 && expense <= budget, `預算只剩 ${budget - expense} 元，請注意。`],
+    [!budget, "尚未設定本月預算，設定後可收到超支提醒。"],
+    [expense > income, "本月支出大於收入，建議檢查固定開銷。"],
+    [((by["娛樂"] || 0) + (by["購物"] || 0)) / expense > .4, "娛樂與購物超過支出四成，可先列清單再消費。"]];
+  return [`花費最高的類別是「${top}」，共 ${a} 元，占支出 ${Math.round(a / expense * 100)}%。`, ...rules.filter(r => r[0]).map(r => r[1])];
+}
+function render() {
+  const month = $("month").value, monthly = db.records.filter(r => r.date.startsWith(month));
+  let income = 0, expense = 0; const by = {};
+  monthly.forEach(r => { if (r.type === "收入") income += r.amount; else { expense += r.amount; by[r.category] = (by[r.category] || 0) + r.amount; } });
+  $("income").textContent = fmt(income); $("expense").textContent = fmt(expense);
+  $("balance").textContent = fmt(db.records.reduce((s, r) => s + (r.type === "收入" ? r.amount : -r.amount), 0));
+  const budget = db.budgets[month] || 0; $("budget").value = budget || "";
+  $("tips").innerHTML = advise(income, expense, by, budget).map(t => `<li>${t}</li>`).join("");
+  $("cats").innerHTML = Object.entries(by).map(([c, a]) => `<li>${c}：${fmt(a)} 元</li>`).join("") || "<li>本月尚無支出</li>";
+  if (chart) chart.destroy();
+  if (window.Chart) chart = new Chart($("pie"), {type: "doughnut", data: {labels: Object.keys(by), datasets: [{data: Object.values(by), backgroundColor: Object.keys(by).map(c => COLORS[c])}]}, options: {maintainAspectRatio: false, plugins: {legend: {position: "bottom"}}}});
+  const d = $("qd").value, c = $("qc").value, k = $("qk").value.trim().toLowerCase();
+  let list = d || c || k ? db.records : monthly;
+  if (d) { const ids = dateSearch(d); list = list.filter(r => ids.has(r.id)); }
+  if (c) { const ids = new Set(invertedIndex()[c]); list = list.filter(r => ids.has(r.id)); }
+  if (k) list = list.filter(r => r.note.toLowerCase().includes(k));
+  $("rows").innerHTML = [...list].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).map(r => {
+    const out = r.type === "支出";
+    return `<tr><td>${+r.id}</td><td>${esc(r.date)}</td><td><span class="tag">${esc(r.category)}</span></td><td>${esc(r.note)}</td><td class="num ${out ? "out" : ""}">${out ? "-" : "+"}${fmt(r.amount)}</td><td><button class="link" data-edit="${+r.id}">修改</button><button class="link" data-del="${+r.id}">刪除</button></td></tr>`;
+  }).join("") || '<tr><td colspan="6">沒有符合的紀錄。</td></tr>';
+  $("buckets").innerHTML = hashFile().map((b, i) => `<li>桶 ${i}：${b.map(r => r.id).join(" → ") || "空"}</li>`).join("");
+}
+function reset() { editId = null; form.reset(); f.date.value = today; f.category.disabled = false; $("title").textContent = "新增紀錄"; }
+CATS.forEach(c => { f.category.add(new Option(c)); $("qc").add(new Option(c)); });
+f.type.onchange = () => f.category.disabled = f.type.value === "收入";
+form.onsubmit = e => {
+  e.preventDefault();
+  const r = {id: editId || db.next++, date: f.date.value, type: f.type.value, category: f.type.value === "收入" ? "收入" : f.category.value, amount: +f.amount.value, note: f.note.value.trim()};
+  db.records = db.records.filter(x => x.id !== r.id).concat(r);
+  save(); $("month").value = r.date.slice(0, 7); reset(); render();
+};
+form.onreset = () => setTimeout(() => { editId = null; f.date.value = today; f.category.disabled = false; $("title").textContent = "新增紀錄"; });
+$("rows").onclick = e => {
+  const {edit, del} = e.target.dataset;
+  if (edit) {
+    const r = hashGet(+edit); reset(); editId = r.id;
+    ["type","date","amount","note"].forEach(n => f[n].value = r[n]);
+    if (r.type === "支出") f.category.value = r.category; else f.category.disabled = true;
+    $("title").textContent = "修改紀錄"; form.scrollIntoView();
+  }
+  if (del && confirm("確定刪除這筆紀錄？")) { db.records = db.records.filter(r => r.id !== +del); save(); reset(); render(); }
+};
+$("saveBudget").onclick = () => { db.budgets[$("month").value] = Math.max(0, Math.floor(+$("budget").value)); save(); render(); };
+["month","qd","qc","qk"].forEach(id => $(id).oninput = render);
+$("clear").onclick = () => { $("qd").value = $("qc").value = $("qk").value = ""; render(); };
+$("run").onclick = () => {
+  $("bench").innerHTML = "<tr><th>資料量</th><th>線性次數</th><th>二分次數</th><th>線性 (ms)</th><th>二分 (ms)</th></tr>" + [1000, 10000, 100000].map(n => {
+    const data = [...Array(n).keys()], targets = Array.from({length: 100}, () => Math.floor(Math.random() * n));
+    const [a, b] = [linearSearch, binarySearch].map(fn => { const s = performance.now(); const c = targets.reduce((x, t) => x + fn(data, t)[1], 0); return [Math.round(c / 100), ((performance.now() - s) / 100).toFixed(4)]; });
+    return `<tr><td>${n}</td><td>${a[0]}</td><td>${b[0]}</td><td>${a[1]}</td><td>${b[1]}</td></tr>`;
+  }).join("");
+};
+$("month").value = today.slice(0, 7); f.date.value = today; render();
+</script>
+</body>
+</html>
